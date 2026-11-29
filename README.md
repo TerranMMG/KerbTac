@@ -37,7 +37,7 @@ A mission recorder and offline browser replay player for Kerbal Space Program 1.
 - **三种视角**：External 围绕选中目标，Satellite 正交俯视，Free 自由观察；支持 0.25×–1000× 播放速度。
 - **时间轴与事件**：拖动、暂停、跳转、事件聚焦；按载具筛选，显示任务断点和章节刻度。
 - **轨迹与高度**：10 秒至 24 小时的轨迹带、AGL 高度墙、速度/升力矢量、标签和雷达锁定线；缺测遥测不会被伪造。
-- **模型**：内置原创程序化载具与弹药外形；可以逐载具导入 OBJ/STL，并把模型保存进录像副本。
+- **模型**：内置原创程序化载具与弹药外形；可以逐载具导入 OBJ/STL，并把模型保存进录像副本。推荐配合 [Kerbal 3D Exporter](https://github.com/linuxgurugamer/Kerbal-3D-Exporter) 使用：先在游戏内把载具导出为 OBJ/STL，再在播放器中为对应载具导入模型。
 - **离线**：播放器是单文件网页，不依赖服务器，不上传录像，运行时也没有网络请求。
 
 ### 格式
@@ -120,7 +120,7 @@ They can be used separately: replaying a recording does not require KSP, and the
 - **Three cameras**: External orbits the selected target, Satellite provides an orthographic top-down view, and Free allows free look; playback runs from 0.25× to 1000×.
 - **Timeline and events**: drag, pause, seek, and focus events; filter by vessel and show mission gaps and chapter ticks.
 - **Trails and altitude**: 10-second to 24-hour trail bands, AGL altitude walls, velocity/lift vectors, labels, and radar lock lines; missing telemetry is never fabricated.
-- **Models**: original procedural vessel and munition shapes are built in; import OBJ/STL per vessel and save the models into a copy of the recording.
+- **Models**: original procedural vessel and munition shapes are built in; import OBJ/STL per vessel and save the models into a copy of the recording. Recommended with [Kerbal 3D Exporter](https://github.com/linuxgurugamer/Kerbal-3D-Exporter): export a vessel as OBJ/STL in the game, then import it for that vessel in the player.
 - **Offline**: the player is a single HTML file with no server, no uploads, and no runtime network requests.
 
 #### Format
