@@ -79,7 +79,13 @@ export function setMarkerOpacity(group: THREE.Group, opacity: number): void {
       const base = typeof item.userData.baseOpacity === 'number'
         ? item.userData.baseOpacity
         : 1
-      item.transparent = true
+      if (typeof item.userData.baseTransparent !== 'boolean') {
+        item.userData.baseTransparent = item.transparent
+      }
+      // Keep fully faded-in markers in the opaque queue. Forcing every
+      // material transparent made the hull lose its depth against the planet
+      // on some WebGL drivers, leaving only the selection outline visible.
+      item.transparent = item.userData.baseTransparent || value < 1
       item.opacity = base * value
     }
   })

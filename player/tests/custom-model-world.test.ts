@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { CustomModelRegistry } from '../src/scene/customModels'
-import { setMarkerOpacity } from '../src/scene/outline'
+import { addSelectionOutline, setMarkerOpacity } from '../src/scene/outline'
 import { createVesselMarker, disposeObject, setVesselMarkerColor } from '../src/scene/vessel'
 
 function binding(vesselId: string) {
@@ -85,6 +85,47 @@ describe('per-vessel custom models', () => {
       disposeObject(b)
       registry.clear()
     }
+  })
+
+  it('keeps a fully faded-in marker opaque and restores opacity after a fade', () => {
+    const registry = new CustomModelRegistry()
+    registry.setCustomModel('a', new THREE.BoxGeometry(1, 1, 1), binding('a'))
+    const a = marker(registry, 'a')
+    const mesh = a.getObjectByName('custom-model') as THREE.Mesh
+    const material = mesh.material as THREE.Material
+    try {
+      expect(material.transparent).toBe(false)
+      setMarkerOpacity(a, 1)
+      expect(material.transparent).toBe(false)
+      expect(material.opacity).toBe(1)
+      setMarkerOpacity(a, 0.25)
+      expect(material.transparent).toBe(true)
+      expect(material.opacity).toBe(0.25)
+      setMarkerOpacity(a, 1)
+      expect(material.transparent).toBe(false)
+      expect(material.opacity).toBe(1)
+    } finally {
+      disposeObject(a)
+      registry.clear()
+    }
+  })
+
+  it('keeps the selection outline transparent while the body is opaque', () => {
+    const group = new THREE.Group()
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial(),
+    )
+    group.add(body)
+    addSelectionOutline(group)
+    const outline = group.getObjectByName('selection-outline') as THREE.Mesh
+    const material = outline.material as THREE.MeshBasicMaterial
+    setMarkerOpacity(group, 1)
+    expect((body.material as THREE.Material).transparent).toBe(false)
+    expect(material.transparent).toBe(true)
+    expect(material.opacity).toBeCloseTo(0.92)
+    setMarkerOpacity(group, 0.5)
+    expect(material.opacity).toBeCloseTo(0.46)
   })
 
   it.each([0x4da3ff, 0xff5f6d, 0xc2cbd4])('uses the vessel display color %i for a custom geometry', color => {
