@@ -9,6 +9,7 @@ import { sampleVessel } from '../playback/track'
 export interface TracerBurst {
   body: string
   originBf: { x: number; y: number; z: number }
+  originOffsetsBf: Float32Array
   direction: { x: number; y: number; z: number }
   endDirection: { x: number; y: number; z: number }
   startUt: number
@@ -69,6 +70,10 @@ function hash(value: number): number {
   return x - Math.floor(x)
 }
 
+function shotTime(startUt: number, endUt: number, shots: number, index: number): number {
+  return shots === 1 ? startUt : startUt + (endUt - startUt) * (index / (shots - 1))
+}
+
 /** Converts gunfire events into tracer bursts. */
 export function tracerBursts(
   events: ReplayEvent[],
@@ -112,6 +117,17 @@ export function tracerBursts(
     )
     const startUt = event.ut
     const endUt = Math.max(startUt, numberValue(event, 'endUt', startUt))
+    const originBf = latLonAltToBF(lat, lon, alt, body.radius)
+    const originOffsetsBf = new Float32Array(shots * 3)
+    for (let i = 0; i < shots; i += 1) {
+      const state = sourceVessel && i > 0
+        ? sampleVessel(sourceVessel, shotTime(startUt, endUt, shots, i), bodies)
+        : sourceState
+      const origin = state?.body === event.body
+        ? latLonAltToBF(state.lat, state.lon, renderAltitude(state.alt, state.agl), body.radius)
+        : originBf
+      originOffsetsBf.set([origin.x - originBf.x, origin.y - originBf.y, origin.z - originBf.z], i * 3)
+    }
     const speed = Math.max(50, numberValue(event, 'speed', 900))
     const weaponType = stringValue(event, 'weaponType')
     const colorText = stringValue(event, 'tracerColor')
@@ -125,7 +141,8 @@ export function tracerBursts(
 
     bursts.push({
       body: event.body,
-      originBf: latLonAltToBF(lat, lon, alt, body.radius),
+      originBf,
+      originOffsetsBf,
       direction,
       endDirection,
       startUt,
@@ -212,9 +229,7 @@ export function updateTracerObject(
   let visible = false
 
   for (let i = 0; i < burst.shots; i += 1) {
-    const shotUt = burst.shots === 1
-      ? burst.startUt
-      : burst.startUt + (burst.endUt - burst.startUt) * (i / (burst.shots - 1))
+    const shotUt = shotTime(burst.startUt, burst.endUt, burst.shots, i)
     const age = ut - shotUt
     if (age < 0 || age > travel) {
       for (let k = 0; k < 6; k += 1) data[i * 6 + k] = 0
@@ -226,12 +241,15 @@ export function updateTracerObject(
     const dx = directions[i * 3]
     const dy = directions[i * 3 + 1]
     const dz = directions[i * 3 + 2]
-    data[i * 6] = dx * tail
-    data[i * 6 + 1] = dy * tail
-    data[i * 6 + 2] = -dz * tail
-    data[i * 6 + 3] = dx * head
-    data[i * 6 + 4] = dy * head
-    data[i * 6 + 5] = -dz * head
+    const ox = burst.originOffsetsBf[i * 3]
+    const oy = burst.originOffsetsBf[i * 3 + 1]
+    const oz = burst.originOffsetsBf[i * 3 + 2]
+    data[i * 6] = ox + dx * tail
+    data[i * 6 + 1] = oy + dy * tail
+    data[i * 6 + 2] = -oz - dz * tail
+    data[i * 6 + 3] = ox + dx * head
+    data[i * 6 + 4] = oy + dy * head
+    data[i * 6 + 5] = -oz - dz * head
     visible = true
   }
 

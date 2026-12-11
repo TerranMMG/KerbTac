@@ -8,6 +8,7 @@ export function weaponModelKey(actor: {
   name?: string | null
   weapon?: string | null
   kind?: string | null
+  guidance?: string | null
 }): string | null {
   const value = `${actor.name ?? ''} ${actor.weapon ?? ''}`.toLowerCase()
   if (value.includes('amraam') && value.includes('emp')) return 'amraam_emp'
@@ -29,7 +30,23 @@ export function weaponModelKey(actor: {
   if (value.includes('mk82') && /brake|snake/.test(value)) return 'bahamk82bombbrake'
   if (value.includes('mk82')) return 'bahamk82bomb'
   if (/stingray|torpedo/.test(value)) return 'stingraybdtorpedo'
-  return actor.kind?.includes('bomb') ? 'bahamk82bomb' : null
+  if (/r-?77|pl-?12|pl-?15/.test(value)) return 'bahaaim120'
+  if (/霹雳|pl-?8|python-?3|r-?73/.test(value)) return 'bahaaim9'
+  const bomb = actor.kind?.includes('bomb')
+  switch (actor.guidance) {
+    case 'heat': return 'bahaaim9'
+    case 'radar': return 'bahaaim120'
+    case 'antirad': return 'bahaharm'
+    case 'laser': return 'bahatowmissile'
+    case 'gps': if (bomb) return 'bahajdammk83'; break
+  }
+  return bomb ? 'bahamk82bomb' : null
+}
+
+export function looksLikeMissile(name?: string | null): boolean {
+  const nameText = name ?? ''
+  return /\b(?:missiles?|torpedo(?:es)?)\b|导弹|霹雳/i.test(nameText) ||
+    /\b(?:aim-?(?:9|120)|agm-?(?:65|86|88|114)|r-?(?:73|77)|pl-?(?:8|12|15)|bgm-71|pac-?3|rbs-?15)[a-z]*\b/i.test(nameText)
 }
 
 /** Shared screen-space geometry, authored with the nose along local −Z. */

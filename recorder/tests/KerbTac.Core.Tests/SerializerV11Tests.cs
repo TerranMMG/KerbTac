@@ -73,7 +73,7 @@ namespace KerbTac.Core.Tests
             session.Gaps.Add(new SessionGap { StartUt = 12, EndUt = 13, Reason = "pause" });
             var vessel = new VesselInfo { Id = "blue-1", Name = "F-16", Side = "blue", Kind = "air/fixedwing", Health = 0.8 };
             string json = SessionSerializer.WriteManifest(session, new List<VesselInfo> { vessel });
-            Assert.Contains("\"formatRevision\":4", json);
+            Assert.Contains("\"formatRevision\":" + KerbTacVersion.FormatRevision, json);
             Assert.Contains("\"mission\"", json);
             Assert.Contains("\"gaps\"", json);
             Assert.Contains("\"side\":\"blue\"", json);
@@ -86,7 +86,7 @@ namespace KerbTac.Core.Tests
             var session = new SessionInfo { Id = "s", Name = "Old", StartUt = 10, EndUt = 20 };
             string json = SessionSerializer.WriteManifest(session, new List<VesselInfo> { new VesselInfo { Id = "v" } });
             Assert.Contains("\"formatVersion\":1", json);
-            Assert.Contains("\"formatRevision\":4", json);
+            Assert.Contains("\"formatRevision\":" + KerbTacVersion.FormatRevision, json);
             Assert.DoesNotContain("\"mission\"", json);
             Assert.DoesNotContain("\"gaps\"", json);
             Assert.DoesNotContain("\"side\"", json);
@@ -122,9 +122,11 @@ namespace KerbTac.Core.Tests
                 {
                     Id = "actor-1", Name = "AIM-120C", Kind = "weapon/missile", Side = "blue",
                     ParentId = "blue-1", TargetId = "red-1", Weapon = "AIM-120C", Body = "Kerbin",
+                    Guidance = "radar",
                     StartUt = 5, EndUt = 6,
                     Samples = new List<VesselSample> { Sample(5), Sample(5.1) }
-                }
+                },
+                new ActorInfo { Id = "without-guidance" }
             };
             string json = SessionSerializer.WriteActors(actors);
             Assert.Contains("\"actors\"", json);
@@ -132,6 +134,8 @@ namespace KerbTac.Core.Tests
             Assert.Contains("\"parent\":\"blue-1\"", json);
             using JsonDocument doc = JsonDocument.Parse(json);
             JsonElement actor = doc.RootElement.GetProperty("actors")[0];
+            Assert.Equal("radar", actor.GetProperty("guidance").GetString());
+            Assert.False(doc.RootElement.GetProperty("actors")[1].TryGetProperty("guidance", out _));
             JsonElement samples = actor.GetProperty("samples");
             Assert.Equal(2, samples.GetProperty("t").GetArrayLength());
             Assert.Equal(8, samples.GetProperty("q").GetArrayLength());
@@ -228,8 +232,8 @@ namespace KerbTac.Core.Tests
         {
             var session = new SessionInfo { Id = "s", Name = "BVR" };
             string json = SessionSerializer.WriteManifest(session, new List<VesselInfo>());
-            Assert.Equal(4, KerbTacVersion.FormatRevision);
-            Assert.Contains("\"formatRevision\":4", json);
+            Assert.Equal(5, KerbTacVersion.FormatRevision);
+            Assert.Contains("\"formatRevision\":5", json);
         }
     }
 }

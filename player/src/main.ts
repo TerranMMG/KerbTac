@@ -191,7 +191,7 @@ async function loadReplay(bytes: ArrayBuffer, fileName: string, loadStarted: num
   clock = new PlaybackClock(loaded.startUt, loaded.endUt)
   clock.setGaps(loaded.gaps)
   scene.load(loaded)
-  app.setReplay(loaded, new ModelMenuState(loaded.vessels, scene, loaded.modelFiles))
+  app.setReplay(loaded, new ModelMenuState(loaded.vessels, scene, loaded.modelFiles, loaded.roleOverrides))
   selectedId = app.selectedVesselId
   setCamera('external')
   scene.setSelected(selectedId)
@@ -206,6 +206,7 @@ async function saveModels(state: ModelMenuState): Promise<string | undefined> {
   const source = replaySource
   if (!recording) return
   const models = state.snapshot()
+  const roles = state.roleSnapshot()
   const sourceBytes = await (source ? source.arrayBuffer() : fetch(demoUrl).then(response => response.arrayBuffer()))
   if (recording !== replay) return
   const files = new Map<string, Uint8Array>()
@@ -222,7 +223,8 @@ async function saveModels(state: ModelMenuState): Promise<string | undefined> {
     bindings.push({ ...item.binding, file: key })
   }
   if (recording !== replay) return
-  const result = await writeReplayWithModels(readArchive(new Uint8Array(sourceBytes)), { version: 1, models: bindings }, files)
+  const result = await writeReplayWithModels(readArchive(new Uint8Array(sourceBytes)),
+    { version: 1, models: bindings, roles }, files)
   if (recording !== replay) return
   const url = URL.createObjectURL(new Blob([result], { type: 'application/zip' }))
   const link = document.createElement('a')
@@ -267,7 +269,7 @@ window.addEventListener('keydown', (event) => {
   if (event.defaultPrevented) return
   if (event.metaKey || event.ctrlKey || event.altKey) return
   const target = event.target
-  if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+  if (target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
   pressed.add(event.key.toLowerCase())
 
   switch (event.key) {

@@ -12,7 +12,7 @@ KerbTac 的 `.kerbtac` 录像格式按 revision 增量公开。格式契约描�
 ## 从哪里开始
 
 1. 第一次读格式：[`format-v1.md`](format-v1.md)（ZIP 容器、坐标、manifest、vessels、events）。
-2. 按 revision 读增量：[`format-v1.1.md`](format-v1.1.md) → [`format-v1.2.md`](format-v1.2.md) → [`format-v1.3.md`](format-v1.3.md)。
+2. 按 revision 读增量：[`format-v1.1.md`](format-v1.1.md) → [`format-v1.2.md`](format-v1.2.md) → [`format-v1.3.md`](format-v1.3.md) → [`format-v1.4.md`](format-v1.4.md)。
 3. 判断某份录像的数据是否可信、缺测怎么处理：[`DATA-NOTES.md`](DATA-NOTES.md)。
 
 ## 格式契约
@@ -23,6 +23,7 @@ KerbTac 的 `.kerbtac` 录像格式按 revision 增量公开。格式契约描�
 | [`format-v1.1.md`](format-v1.1.md) | v1.1：`formatRevision 2`、逻辑航段/存储分块、mission/gaps/chapters、actors/effects/locks/summary、新增样本列 |
 | [`format-v1.2.md`](format-v1.2.md) | v1.2：`formatRevision 3`、BDA 战斗事件、`data` 键、主体约定、body-fixed 特效初速 |
 | [`format-v1.3.md`](format-v1.3.md) | v1.3：`formatRevision 4`、录制模式、分级血缘、`modelRole`、威胁射程、轨道段、可选列缺测语义 |
+| [`format-v1.4.md`](format-v1.4.md) | v1.4：`formatRevision 5`、武器切换、BDA 队名与弹药感知方式、内置模型覆盖 |
 
 ## 数据说明
 
@@ -39,7 +40,7 @@ KerbTac 的 `.kerbtac` 录像格式按 revision 增量公开。格式契约描�
 | 时间 | KSP UT，单位秒 |
 | 位置 | 星球固定系 `lat` / `lon` / `alt`（米，海平面以上） |
 | 姿态 | 四元数 `[x, y, z, w]`，轨迹中可写成扁平 `4N` 数组 |
-| 版本 | `formatVersion = 1`，当前 `formatRevision = 4`，读取方兼容 1–4 |
+| 版本 | `formatVersion = 1`，当前 `formatRevision = 5`，读取方兼容 1–5 |
 | 采样 | 主动载具默认 10 Hz；未加载载具 10 秒位置关键帧；导弹 actor 约 20 Hz |
 | 回放 | 单文件 HTML，桌面 Chrome/Chromium + WebGL；运行时无网络请求 |
 
@@ -56,7 +57,7 @@ KerbTac publishes the `.kerbtac` recording format as incremental revisions. The 
 ### Where to start
 
 1. New to the format: [`format-v1.md`](format-v1.md#english) (ZIP container, coordinates, manifest, vessels, events).
-2. Read the revisions in order: [`format-v1.1.md`](format-v1.1.md) → [`format-v1.2.md`](format-v1.2.md) → [`format-v1.3.md`](format-v1.3.md).
+2. Read the revisions in order: [`format-v1.1.md`](format-v1.1.md) → [`format-v1.2.md`](format-v1.2.md) → [`format-v1.3.md`](format-v1.3.md) → [`format-v1.4.md`](format-v1.4.md).
 3. Check whether a recording's data is trustworthy and how missing values are handled: [`DATA-NOTES.md`](DATA-NOTES.md#english).
 
 ### Format contract
@@ -67,6 +68,7 @@ KerbTac publishes the `.kerbtac` recording format as incremental revisions. The 
 | [`format-v1.1.md`](format-v1.1.md) | v1.1: `formatRevision 2`, logical flight segments/storage chunks, mission/gaps/chapters, actors/effects/locks/summary, new sample columns |
 | [`format-v1.2.md`](format-v1.2.md) | v1.2: `formatRevision 3`, BDA combat events, `data` keys, subject conventions, body-fixed effect initial velocity |
 | [`format-v1.3.md`](format-v1.3.md) | v1.3: `formatRevision 4`, recording modes, staging lineage, `modelRole`, threat range, orbit segments, missing-value semantics for optional columns |
+| [`format-v1.4.md`](format-v1.4.md) | v1.4: `formatRevision 5`, weapon changes, BDA team and targeting metadata, built-in model overrides |
 
 ### Data notes
 
@@ -83,6 +85,6 @@ KerbTac publishes the `.kerbtac` recording format as incremental revisions. The 
 | Time | KSP UT, seconds |
 | Position | Body-fixed `lat` / `lon` / `alt` (meters above sea level) |
 | Attitude | Quaternion `[x, y, z, w]`; trails may use a flat `4N` array |
-| Version | `formatVersion = 1`, current `formatRevision = 4`, readers support 1–4 |
+| Version | `formatVersion = 1`, current `formatRevision = 5`, readers support 1–5 |
 | Sampling | Active vessel 10 Hz by default; unloaded vessels 10-second position keyframes; missile actors about 20 Hz |
 | Replay | Single-file HTML, desktop Chrome/Chromium + WebGL; no runtime network requests |

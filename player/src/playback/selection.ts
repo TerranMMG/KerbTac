@@ -31,7 +31,9 @@ export class ReplayEventIndex {
   private readonly all: readonly ReplayEvent[];
   private readonly owners = new Map<string, ReplayEvent[]>();
   private readonly combat = new Map<string, ReplayEvent[]>();
-  private readonly teams = new Map<string, Array<{ ut: number; side: Side }>>();
+  private readonly sides = new Map<string, Array<{ ut: number; side: Side }>>();
+  private readonly teams = new Map<string, Array<{ ut: number; team: string; previousTeam?: string | null }>>();
+  private readonly weapons = new Map<string, ReplayEvent[]>();
   private readonly actorEnds = new Map<string, number>();
   private readonly vesselEnds = new Map<string, number>();
 
@@ -50,10 +52,20 @@ export class ReplayEventIndex {
         append(this.owners, id, event);
         if (combat) append(this.combat, id, event);
       }
-      const side = event.data?.side;
-      if (event.type === 'team_change' && event.vessel !== null &&
-          (side === 'blue' || side === 'red' || side === 'neutral')) {
-        append(this.teams, event.vessel, { ut: event.ut, side });
+      if (event.type === 'team_change' && event.vessel !== null) {
+        const { side, team, previousTeam } = event.data;
+        if (side === 'blue' || side === 'red' || side === 'neutral') {
+          append(this.sides, event.vessel, { ut: event.ut, side });
+        }
+        if (typeof team === 'string' && team.trim()) {
+          append(this.teams, event.vessel, {
+            ut: event.ut, team,
+            previousTeam: previousTeam === null || typeof previousTeam === 'string' ? previousTeam : undefined,
+          });
+        }
+      }
+      if (event.type === 'weapon_change' && event.vessel !== null) {
+        append(this.weapons, event.vessel, event);
       }
       if (event.type === 'kill' || event.type === 'destroyed' || event.type === 'crash') {
         if (event.vessel !== null) this.vesselEnds.set(event.vessel, event.ut);
@@ -80,8 +92,29 @@ export class ReplayEventIndex {
   }
 
   sideAt(vessel: Pick<VesselTrack, 'id' | 'side'>, ut: number): Side {
-    const changes = this.teams.get(vessel.id);
+    const changes = this.sides.get(vessel.id);
     return changes?.[eventBound(changes, change => change.ut <= ut) - 1]?.side ?? vessel.side ?? 'neutral';
+  }
+
+  teamAt(vessel: Pick<VesselTrack, 'id' | 'team'>, ut: number): string | null {
+    const changes = this.teams.get(vessel.id);
+    if (changes) {
+      const change = changes[eventBound(changes, item => item.ut <= ut) - 1];
+      if (change) return change.team;
+      if (changes[0].previousTeam !== undefined) return changes[0].previousTeam;
+    }
+    return vessel.team ?? null;
+  }
+
+  weaponAt(vessel: Pick<VesselTrack, 'id' | 'loadout'>, ut: number): string | null {
+    const changes = this.weapons.get(vessel.id);
+    if (changes) {
+      const change = changes[eventBound(changes, item => item.ut <= ut) - 1];
+      if (change) return change.weapon;
+      const previous = changes[0].data.previousWeapon;
+      if (previous === null || typeof previous === 'string') return previous;
+    }
+    return vessel.loadout[0] ?? null;
   }
 }
 
@@ -89,6 +122,8 @@ export class ReplayEventIndex {
 export class ReplayFrame {
   private readonly states = new Map<VesselTrack, VesselState | null>();
   private readonly sides = new Map<VesselTrack, Side>();
+  private readonly teams = new Map<VesselTrack, string | null>();
+  private readonly weapons = new Map<VesselTrack, string | null>();
   private readonly active = new Map<VesselTrack, boolean>();
 
   constructor(private readonly replay: Replay, readonly events: ReplayEventIndex, readonly ut: number) {}
@@ -105,6 +140,16 @@ export class ReplayFrame {
       this.sides.set(vessel, side);
     }
     return side;
+  }
+
+  team(vessel: VesselTrack): string | null {
+    if (!this.teams.has(vessel)) this.teams.set(vessel, this.events.teamAt(vessel, this.ut));
+    return this.teams.get(vessel) ?? null;
+  }
+
+  weapon(vessel: VesselTrack): string | null {
+    if (!this.weapons.has(vessel)) this.weapons.set(vessel, this.events.weaponAt(vessel, this.ut));
+    return this.weapons.get(vessel) ?? null;
   }
 
   isActive(vessel: VesselTrack): boolean {

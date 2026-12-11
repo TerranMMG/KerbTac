@@ -271,6 +271,9 @@ namespace KerbTac.Recorder.Bda
                 tnt = BdaReflectionCache.Get(missile, "tntMass", "TntMass");
             }
             object warhead = BdaReflectionCache.Get(missile, "warheadType", "WarheadType");
+            object targetingMode = BdaReflectionCache.Get(missile, "TargetingMode");
+            string guidance = BdaCombatKinds.ResolveGuidance(targetingMode?.ToString(),
+                AsString(BdaReflectionCache.Get(missile, "targetingType")));
 
             return new ActorInput
             {
@@ -280,6 +283,7 @@ namespace KerbTac.Recorder.Bda
                 ParentId = parent != null ? parent.id.ToString() : null,
                 TargetId = target != null ? target.id.ToString() : null,
                 Weapon = weapon,
+                Guidance = guidance,
                 Body = BodyCatalog.BodyName(vessel.mainBody),
                 Lat = vessel.latitude,
                 Lon = vessel.longitude,

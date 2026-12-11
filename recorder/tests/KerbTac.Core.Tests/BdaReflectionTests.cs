@@ -137,6 +137,36 @@ public class BdaReflectionTests
 
         Assert.Equal("red", adapter.Snapshot(vessel).Side);
     }
+
+    [Theory]
+    [InlineData("  M230  ", "M230")]
+    [InlineData("  nOnE  ", null)]
+    [InlineData("  ", null)]
+    [InlineData("", null)]
+    public void SelectedWeaponTextOverridesStaleMissile(string selection, string? expected)
+    {
+        var adapter = new BdaReflectionAdapter(new[] { typeof(MissileFire).Assembly });
+        var vessel = new Vessel();
+        vessel.parts.Add(new FakePart
+        {
+            Modules = { new MissileFire { selectedWeaponString = selection, CurrentMissile = "AIM-120" } }
+        });
+
+        Assert.Equal(expected, adapter.Snapshot(vessel).PrimaryWeapon);
+    }
+
+    [Fact]
+    public void SelectedWeaponObjectUsesShortNameBeforeLegacyMissile()
+    {
+        var adapter = new BdaReflectionAdapter(new[] { typeof(MissileFire).Assembly });
+        var vessel = new Vessel();
+        vessel.parts.Add(new FakePart
+        {
+            Modules = { new MissileFire { selectedWeapon = new FakeWeapon(), CurrentMissile = "AIM-120" } }
+        });
+
+        Assert.Equal("M230", adapter.Snapshot(vessel).PrimaryWeapon);
+    }
 }
 
 internal sealed class FakePart
@@ -147,6 +177,7 @@ internal sealed class FakePart
 internal sealed class FakeWeapon
 {
     public string name = "AIM-120";
+    public string GetShortName() => "M230";
 }
 
 // These names must match BDArmory's type names: the adapter locates them by
@@ -154,7 +185,9 @@ internal sealed class FakeWeapon
 public sealed class MissileFire
 {
     public string teamString = "Neutral";
-    public object CurrentMissile;
+    public object? CurrentMissile;
+    public string? selectedWeaponString;
+    public object? selectedWeapon;
     public int firedMissiles;
     private Vessel guardTarget;
 

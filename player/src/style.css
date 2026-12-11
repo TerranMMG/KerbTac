@@ -959,7 +959,8 @@ kbd {
   text-align: right;
 }
 
-.display-row select {
+.display-row select,
+.model-actions select {
   height: 22px;
   max-width: 145px;
   border: 1px solid var(--border);
@@ -2021,6 +2022,7 @@ kbd {
 .model-actions, .models-footer-actions { display: flex; align-items: center; gap: 6px; }
 .models-panel .btn { flex-shrink: 0; white-space: nowrap; }
 .model-actions .btn { width: 94px; }
+.model-actions select { height: 24px; max-width: 132px; }
 #models-close { width: 56px; }
 #models-session { width: 110px; }
 #models-save { width: 120px; }

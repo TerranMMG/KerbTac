@@ -37,6 +37,7 @@ namespace KerbTac.Core
         public const string Flare = "flare";
         public const string Shrapnel = "shrapnel";
         public const string TeamChange = "team_change";
+        public const string WeaponChange = "weapon_change";
     }
 
     public enum EventValueKind

@@ -22,8 +22,8 @@ describe('role models', () => {
     }
   })
 
-  it('returns null for roles handled by the existing presets', () => {
-    expect(createRoleMarker('air.fighter', new THREE.MeshBasicMaterial())).toBeNull()
+  it('returns null for an unsupported role', () => {
+    expect(createRoleMarker('air.unknown', new THREE.MeshBasicMaterial())).toBeNull()
   })
 
   it('keeps the marker length near the 120-unit model convention', () => {

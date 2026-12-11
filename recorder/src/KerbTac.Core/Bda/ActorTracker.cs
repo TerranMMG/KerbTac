@@ -56,6 +56,7 @@ namespace KerbTac.Core
                             ParentId = input.ParentId,
                             TargetId = input.TargetId,
                             Weapon = input.Weapon,
+                            Guidance = input.Guidance,
                             Ut = input.Ut,
                             ActorClass = input.ActorClass
                         });

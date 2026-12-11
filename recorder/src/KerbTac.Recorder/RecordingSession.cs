@@ -43,6 +43,7 @@ namespace KerbTac.Recorder
         public VesselSample? LastPositionSample;
         public long SampleCount;
         public BdaVesselSnapshot Bda;
+        public readonly WeaponChangeTracker WeaponTracker = new WeaponChangeTracker();
         public double LastActiveUt = double.NegativeInfinity;
         public double PositionIntervalSeconds = TrackPolicy.PositionIntervalSeconds;
         public readonly VesselSummaryStats Summary = new VesselSummaryStats();
@@ -1727,13 +1728,23 @@ namespace KerbTac.Recorder
                 // VesselType; using the final value made the launch replay show
                 // a debris block for the whole flight.
                 string previousSide = state.Info.Side;
+                string previousTeam = state.Info.Team;
                 ApplyBda(state.Bda, state.Info);
-                if (!string.IsNullOrEmpty(state.Info.Side) &&
-                    !string.Equals(previousSide, state.Info.Side, StringComparison.Ordinal))
+                if (BdaTeamChange.HasChanged(previousSide, previousTeam, state.Info.Side, state.Info.Team))
                 {
                     KerbTacEvent change = _events.Add(EventTypes.TeamChange, ut, state.Vessel);
                     change.WithData("side", JsonValue.Str(state.Info.Side));
                     change.WithData("team", JsonValue.Str(state.Info.Team));
+                    change.WithData("previousTeam", previousTeam == null
+                        ? JsonValue.Null : JsonValue.Str(previousTeam));
+                }
+                string previousWeapon = state.WeaponTracker.Current;
+                if (state.WeaponTracker.Observe(state.Bda.PrimaryWeapon))
+                {
+                    _events.Add(EventTypes.WeaponChange, ut, state.Vessel)
+                        .WithWeapon(state.WeaponTracker.Current)
+                        .WithData("previousWeapon", previousWeapon == null
+                            ? JsonValue.Null : JsonValue.Str(previousWeapon));
                 }
                 RecordHealthDrop(state, ut);
             }
@@ -2365,6 +2376,7 @@ namespace KerbTac.Recorder
                 ParentId = spawn.ParentId,
                 TargetId = spawn.TargetId,
                 Weapon = spawn.Weapon,
+                Guidance = spawn.Guidance,
                 Body = BodyCatalog.BodyName(vessel.mainBody),
                 StartUt = spawn.Ut,
                 EndUt = spawn.Ut

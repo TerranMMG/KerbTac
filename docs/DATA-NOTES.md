@@ -9,7 +9,7 @@
 > 本文说明 `.kerbtac` 录像里的数据从哪里来、哪些是直接测量、哪些是推导或推断、
 > 缺测如何表示，以及已知限制。字段级 schema 见 [`format-v1.md`](format-v1.md)
 > 及增量文档 [`format-v1.1.md`](format-v1.1.md)、[`format-v1.2.md`](format-v1.2.md)、
-> [`format-v1.3.md`](format-v1.3.md)。本文不重复全部字段表。
+> [`format-v1.3.md`](format-v1.3.md)、[`format-v1.4.md`](format-v1.4.md)。本文不重复全部字段表。
 
 ## 1. 数据边界与隐私
 
@@ -114,6 +114,12 @@ BDArmory Plus 是**可选依赖**。录制端不硬引用 `BDArmory.dll`，而�
 
 - `MissileFire` / `VesselRadarData`：队伍、雷达锁定、发射关系。
 - `HitpointTracker`：health。
+- v0.1.3 起从 BDA 读取当前选中武器并记录切换；保留原始队名，未知队名仍为中立阵营。
+- 首次 `team_change` 前优先使用 `data.previousTeam`（`null` 为未知）。缺少该字段
+  的录像仍回退到 manifest 的 `vessel.team`，该值可能反映录像结束时的队名。
+  BDA 汇总血量会随挂载变动，单凭血量比下降不能证明命中（例如分离副油箱可能造成变化）。
+- 导弹 actor 的可选 `guidance` 来自 BDA 的目标感知方式，主要用于选择回放模型；
+  旧录像与缺失字段的录像仍可回放。
 - `ModuleWeapon` / `CMDropper` / `MissileBase` / `MissileLauncher`：机炮、干扰弹、导弹/炸弹。
 
 字段缺失、类型改名或成员抛异常时，录制端降级并只记录一次警告；录制继续，不会因为 BDA
@@ -171,6 +177,7 @@ BDArmory Plus 是**可选依赖**。录制端不硬引用 `BDArmory.dll`，而�
 
 - 内置载具和弹药外形是**原创程序化模型**，不加载 BDA `.mu` 网格，也不加载 MTL、纹理或外部文件。
 - 用户可以给单艘载具导入 OBJ/STL；模型以 SHA-256 命名，写入 `models.json` 与 `models/<sha256>.<obj|stl>`。
+- 每艘载具也可选择内置外形；覆盖保存在 `models.json` 的 `roles` 数组中，无需附带网格。
 - 导入模型只读取网格，按包围盒居中并把最长轴适配到 120 场景单位；缩放、旋转、偏移由 `models.json` 控制。
 - 单模型最多 50 MiB，每个归档唯一模型合计最多 300 MiB；超出时该模型回退到内置外形。
 - Kerbin 底图 `kerbin-16k-tacview.webp` 是基于 KSP/Smooney 地图重绘的衍生图，来源与限制见
@@ -243,7 +250,8 @@ Inspector 只用于开发验收，不随发布导出。
 > measured directly, which are derived or inferred, how missing measurements are represented,
 > and the known limitations. Field-level schemas are in [`format-v1.md`](format-v1.md#english)
 > and the incremental documents [`format-v1.1.md`](format-v1.1.md), [`format-v1.2.md`](format-v1.2.md),
-> and [`format-v1.3.md`](format-v1.3.md). This document does not repeat the full field tables.
+> [`format-v1.3.md`](format-v1.3.md), and [`format-v1.4.md`](format-v1.4.md).
+> This document does not repeat the full field tables.
 
 ### 1. Data boundaries and privacy
 
@@ -368,6 +376,11 @@ BDArmory Plus is an **optional dependency**. The recorder does not hard-referenc
 
 - `MissileFire` / `VesselRadarData`: teams, radar locks, launch relationships.
 - `HitpointTracker`: health.
+- Since v0.1.3, the recorder reads the selected BDA weapon and records changes. Raw team
+  names are retained; unknown team names stay neutral. A drop in aggregate BDA health
+  alone does not prove a hit: changes to mounted parts, such as dropping a tank, can affect it.
+- Optional missile actor `guidance` comes from BDA targeting metadata and helps the player
+  choose a visual model. Older recordings and recordings without the field still play.
 - `ModuleWeapon` / `CMDropper` / `MissileBase` / `MissileLauncher`: guns, countermeasures,
   missiles/bombs.
 
@@ -440,6 +453,8 @@ player always treats them as unknown and does not fill in zeros.
   meshes and no MTL, textures, or external files.
 - Users can import OBJ/STL for an individual vessel; models are named by SHA-256 and written to
   `models.json` and `models/<sha256>.<obj|stl>`.
+- Users can also choose a built-in shape per vessel. The `models.json` `roles` array stores
+  those choices without requiring any mesh files.
 - An imported model contributes only its mesh: it is centered on its bounding box and its longest
   axis is fitted to 120 scene units; scale, rotation, and offset are controlled by `models.json`.
 - A single model is limited to 50 MiB, and the unique models in one archive to 300 MiB in total;

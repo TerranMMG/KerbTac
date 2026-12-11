@@ -283,6 +283,10 @@ export class AppView {
         this.rightDrawer.classList.remove('is-open')
         this.rightPanelMode = null
         this.syncDrawerOffsets()
+      },
+      () => {
+        this.dataDirty = true
+        this.renderVessels()
       })
 
     this.buildTelemetry()
@@ -354,6 +358,7 @@ export class AppView {
 
     const rows: Array<[string, MessageKey]> = [
       ['side', 'combat.side'],
+      ['team', 'combat.team'],
       ['health', 'combat.health'],
       ['weapon', 'combat.weapon'],
       ['lock', 'combat.lock'],
@@ -490,7 +495,9 @@ export class AppView {
     this.startUt = replay.startUt
     this.missionUt0 = replay.manifest.session.ut0 ?? this.startUt
     this.endUt = Math.max(replay.startUt + 0.001, replay.endUt)
-    this.combatData = replay.events.some((event) => COMBAT_EVENT_TYPES.has(event.type))
+    this.combatData = replay.events.some((event) =>
+      COMBAT_EVENT_TYPES.has(event.type) || event.type === 'team_change' || event.type === 'weapon_change')
+      || replay.vessels.some((vessel) => vessel.team || vessel.loadout.length)
     this.lastUt = replay.startUt
     this.dataDirty = true
     this.activeVesselKey = ''
@@ -824,7 +831,8 @@ export class AppView {
       const sub = document.createElement('span')
       sub.className = 'vessel-sub'
       const count = vessel.segments.reduce((total, segment) => total + (segment.samples?.length ?? 0), 0)
-      const role = modelRoleAt(vessel, this.lastUt, stackEndUt(this.replay?.vessels ?? [], vessel))
+      const role = modelRoleAt(vessel, this.lastUt, stackEndUt(this.replay?.vessels ?? [], vessel),
+        this.replay?.roleOverrides.get(vessel.id))
       const kind = role
         ? this.kindLabel(role)
         : isDebrisVessel(vessel)
@@ -1099,7 +1107,11 @@ export class AppView {
       .map((vessel) => `${vessel.id}:${playback.side(vessel)}`)
       .join('|')
     const roleKey = visible
-      .map((vessel) => `${vessel.id}:${modelRoleAt(vessel, frame.ut, stackEndUt(this.replay?.vessels ?? [], vessel))}:${parentAt(vessel, frame.ut)}`)
+      .map((vessel) => {
+        const role = modelRoleAt(vessel, frame.ut, stackEndUt(replay.vessels, vessel),
+          replay.roleOverrides.get(vessel.id))
+        return `${vessel.id}:${role}:${parentAt(vessel, frame.ut)}`
+      })
       .join('|')
     if (
       activeKey !== this.activeVesselKey ||
@@ -1202,12 +1214,13 @@ export class AppView {
     const replay = this.replay
     const vessel = replay?.vessels.find((item) => item.id === this.selectedId)
     const side = this.combatElements.get('side')
+    const team = this.combatElements.get('team')
     const health = this.combatElements.get('health')
     const weapon = this.combatElements.get('weapon')
     const lock = this.combatElements.get('lock')
     const last = this.combatElements.get('last')
     if (!replay || !vessel) {
-      for (const element of [side, health, weapon, lock, last]) {
+      for (const element of [side, team, health, weapon, lock, last]) {
         if (element) this.setText(element, '—')
       }
       if (lock) lock.title = ''
@@ -1217,10 +1230,11 @@ export class AppView {
     const ut = this.lastUt
     const frame = replayFrameAt(replay, ut)
     if (side) this.setText(side, i18n.t(`side.${frame.side(vessel)}` as MessageKey))
+    if (team) this.setText(team, frame.team(vessel) ?? '—')
     if (health) {
       this.setText(health, state?.health == null ? '—' : formatPercent(state.health))
     }
-    if (weapon) this.setText(weapon, vessel.loadout[0] ?? '—')
+    if (weapon) this.setText(weapon, frame.weapon(vessel) ?? '—')
     if (lock) {
       const activeLock = this.replay?.locks.find(
         (item) => item.source === vessel.id && item.startUt <= ut && item.endUt >= ut,

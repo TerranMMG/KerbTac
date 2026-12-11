@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { VesselTrack } from '../src/format/types'
 import { modelRoleAt, parentAt, stackEndUt } from '../src/playback/roles'
+import { MeshBasicMaterial } from 'three'
+import { createRoleMarker } from '../src/scene/roleModels'
+import { createVesselMarker } from '../src/scene/vessel'
 
 function vessel(partial: Partial<VesselTrack>): VesselTrack {
   return {
@@ -25,6 +28,25 @@ function vessel(partial: Partial<VesselTrack>): VesselTrack {
 }
 
 describe('time-aware roles', () => {
+  it('gives an explicit role priority over both the recorded role and the launch stack', () => {
+    const payload = vessel({ role: 'payload', modelRole: 'space.rocket' })
+    expect(modelRoleAt(payload, 10, 20, 'sea.ship')).toBe('sea.ship')
+    expect(modelRoleAt(payload, 30, 20, 'sea.ship')).toBe('sea.ship')
+  })
+
+  it.each(['air.fighter', 'sea.ship'])('builds real geometry for the %s override', role => {
+    const marker = createRoleMarker(role, new MeshBasicMaterial())
+    expect(marker?.children.length).toBeGreaterThan(0)
+    expect(marker?.userData.role).toBe(role)
+  })
+
+  it('can override fixed-base and debris fallback geometry explicitly', () => {
+    expect(createVesselMarker(0xffffff, 'Base', 'ground/structure', 'Base',
+      'ground.vehicle', null, null, 'ground.vehicle').userData.role).toBe('ground.vehicle')
+    expect(createVesselMarker(0xffffff, 'Debris', 'debris', 'Debris',
+      null, null, null, 'sea.ship').userData.role).toBe('sea.ship')
+  })
+
   it('keeps the launch stack through fairing and booster releases in either seek direction', () => {
     const payload = vessel({ role: 'payload', modelRole: 'space.rocket' })
     const vessels = [

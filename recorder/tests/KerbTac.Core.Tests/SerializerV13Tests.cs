@@ -32,7 +32,7 @@ namespace KerbTac.Core.Tests
             };
             string json = SessionSerializer.WriteManifest(session, new List<VesselInfo> { Stage() });
 
-            Assert.Contains("\"formatRevision\":4", json);
+            Assert.Contains("\"formatRevision\":" + KerbTacVersion.FormatRevision, json);
             Assert.Contains("\"recordingMode\":\"space\"", json);
             Assert.Contains("\"role\":\"stage.booster\"", json);
             Assert.Contains("\"parentId\":\"vessel-1\"", json);

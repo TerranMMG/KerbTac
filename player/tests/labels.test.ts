@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { VesselTrack } from '../src/format/types';
 import type { VesselState } from '../src/playback/track';
+import { createDisplayMenu } from '../src/ui/displayMenu';
 import {
   MODEL_SCALES,
   computeVectors,
@@ -209,6 +210,7 @@ describe('labels', () => {
       { x: 100, y: 100, width: 130, height: 36, distance: 80, id: 'neutral', selected: false },
     ];
     resolveLabelOverlaps(boxes, 800, 600);
+    expect(boxes[2].y).toBe(100);
     const ys = new Set(boxes.map((box) => box.y));
     expect(ys.size).toBe(3);
     for (let i = 0; i < boxes.length; i += 1) {
@@ -244,5 +246,26 @@ describe('labels', () => {
     resolveLabelOverlaps([other, selected], 800, 600);
     expect(selected.y).toBe(100);
     expect(other.y).not.toBe(100);
+  });
+
+  it('can hide only unselected labels', () => {
+    const box: LabelBox = { x: 10, y: 10, width: 50, height: 20, distance: 10 };
+    expect(shouldShowLabel(box, [], false, true)).toBe(false);
+    expect(shouldShowLabel(box, [], true, true)).toBe(true);
+  });
+
+  it('synchronizes selected-only independently from the master checkbox', () => {
+    const menu = createDisplayMenu();
+    document.body.append(menu.element);
+    const input = menu.element.querySelector<HTMLInputElement>(
+      'label:has([data-i18n="display.labelSelectedOnly"]) input',
+    )!;
+    expect(input.checked).toBe(false);
+    input.click();
+    expect(menu.settings.labelSelectedOnly).toBe(true);
+    menu.update({ ...menu.settings, labelSelectedOnly: false, showLabels: false });
+    expect(input.checked).toBe(false);
+    expect(menu.settings.showLabels).toBe(false);
+    menu.dispose();
   });
 });

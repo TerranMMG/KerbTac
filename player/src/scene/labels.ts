@@ -182,9 +182,8 @@ export function labelLines(
 /**
  * Labels are allowed to overlap in principle, but a global decluttering pass
  * moves the lower-priority label vertically until it clears every other
- * label. Selection wins first, then stable vessel order. This is global across
- * teams and neutral vessels because the label layer has no team grouping, and
- * stable order avoids labels swapping slots while aircraft move.
+ * label. Selection wins first, then distance, with stable vessel order as
+ * the tie breaker. The same ordering applies across teams.
  */
 export function resolveLabelOverlaps(
   labels: LabelBox[],
@@ -199,7 +198,7 @@ export function resolveLabelOverlaps(
     .sort((a, b) => {
       const selected = Number(Boolean(b.label.selected)) - Number(Boolean(a.label.selected))
       if (selected !== 0) return selected
-      return a.index - b.index
+      return a.label.distance - b.label.distance || a.index - b.index
     })
 
   const placed: LabelBox[] = []
@@ -245,13 +244,13 @@ function overlaps(a: LabelBox, b: LabelBox, gap: number): boolean {
 }
 
 /**
- * Labels are allowed to overlap. The old decluttering pass hid far labels
- * behind near ones, which made whole flights disappear when zoomed out.
+ * Keep unselected labels visible unless the selected-only mode is enabled.
  */
 export function shouldShowLabel(
-  _label: LabelBox,
+  _label: LabelBox | undefined,
   _others: LabelBox[],
-  _selected: boolean,
+  selected: boolean,
+  selectedOnly = false,
 ): boolean {
-  return true;
+  return !selectedOnly || selected;
 }

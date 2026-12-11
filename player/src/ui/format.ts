@@ -128,6 +128,8 @@ export function describeEventDetail(event: ReplayEvent, i18n: I18n): string {
       const cmType = dataValue(event, 'cmType')
       return [count && `${count}×`, cmType].filter(Boolean).join(' ')
     }
+    case 'weapon_change':
+      return event.weapon ?? i18n.t('weapon.none')
     case 'weapon_release': {
       return dataValue(event, 'weaponClass') ?? event.weapon ?? ''
     }

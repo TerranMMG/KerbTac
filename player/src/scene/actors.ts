@@ -46,7 +46,9 @@ export function createActorMarker(
     name?: string
     weapon?: string | null
     kind?: string | null
+    guidance?: string | null
   },
+  color?: number,
 ): THREE.Group {
   const group = new THREE.Group()
   group.name = 'actor-marker'
@@ -58,7 +60,7 @@ export function createActorMarker(
   group.add(content)
 
   const spec = missileSpec(actor.name ?? '')
-  const accent = sideColor(actor.side)
+  const accent = color ?? sideColor(actor.side)
   const bodyMaterial = new THREE.MeshStandardMaterial({
     color: new THREE.Color(accent),
     emissive: new THREE.Color(accent).multiplyScalar(0.22),
@@ -75,9 +77,7 @@ export function createActorMarker(
     }
   }
 
-  const modelGeometry = weaponModel(
-    weaponModelKey({ name: actor.name, weapon: actor.weapon, kind: actor.kind }),
-  )
+  const modelGeometry = weaponModel(weaponModelKey(actor))
   if (modelGeometry) {
     const model = new THREE.Mesh(modelGeometry, bodyMaterial)
     model.userData.sharedGeometry = true

@@ -40,8 +40,8 @@ export async function writeReplayWithModels(
     bindings.push({ ...binding, file: path })
   }
 
-  if (bindings.length > 0) {
-    const metadata = serializeModelsFile({ version: models.version, models: bindings })
+  if (bindings.length > 0 || (models.roles?.length ?? 0) > 0) {
+    const metadata = serializeModelsFile({ version: models.version, models: bindings, roles: models.roles })
     parseModelsFile(metadata)
     if (metadata.byteLength > MAX_ENTRY_BYTES) throw new Error('Model metadata exceeds archive entry size limit')
     entries[MODELS_PATH] = metadata

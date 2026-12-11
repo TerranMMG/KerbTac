@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReplayEvent } from '../src/format/types';
 import { bearingRange } from '../src/playback/geo';
-import { eventsForSelection, eventVesselId } from '../src/playback/selection';
+import { eventsForSelection, eventVesselId, ReplayEventIndex } from '../src/playback/selection';
 
 function event(overrides: Partial<ReplayEvent>): ReplayEvent {
   return {
@@ -71,6 +71,50 @@ describe('eventVesselId', () => {
     expect(
       eventVesselId(event({ type: 'miss', vessel: 'red-1', source: 'blue-1', target: 'red-1' })),
     ).toBe('blue-1');
+  });
+});
+
+describe('combat selections at playback time', () => {
+  it.each([null, 'Custom A'])('uses %s before the first recorded team change', previousTeam => {
+    const vessel = { id: 'plane', team: 'Final' };
+    const index = new ReplayEventIndex([
+      event({ type: 'team_change', vessel: 'plane', ut: 5, data: { team: 'Observed', previousTeam } }),
+      event({ type: 'team_change', vessel: 'plane', ut: 10, data: { team: 'Final' } }),
+    ]);
+    expect(index.teamAt(vessel, 4)).toBe(previousTeam);
+    expect(index.teamAt(vessel, 5)).toBe('Observed');
+    expect(index.teamAt(vessel, 10)).toBe('Final');
+  });
+
+  it('keeps a hit as the last combat event after a weapon switch', () => {
+    const hit = event({ vessel: 'plane', ut: 2 });
+    const change = event({ type: 'weapon_change', vessel: 'plane', ut: 3, weapon: 'M230' });
+    const index = new ReplayEventIndex([hit, change]);
+    expect(index.lastCombat('plane', 3)).toBe(hit);
+    expect(index.forVessel('plane')).toEqual([hit, change]);
+  });
+  it('uses the recorded initial weapon, switches, and clears at the event UT', () => {
+    const vessel = { id: 'plane', loadout: ['M230'] };
+    const index = new ReplayEventIndex([
+      event({ type: 'weapon_change', vessel: 'plane', ut: 10, weapon: null }),
+      event({ type: 'weapon_change', vessel: 'plane', ut: 5, weapon: 'M230', data: { previousWeapon: null } }),
+    ]);
+    expect(index.weaponAt(vessel, 4)).toBeNull();
+    expect(index.weaponAt(vessel, 5)).toBe('M230');
+    expect(index.weaponAt(vessel, 10)).toBeNull();
+    expect(new ReplayEventIndex([]).weaponAt(vessel, 10)).toBe('M230');
+  });
+
+  it('follows custom team changes independently of side', () => {
+    const vessel = { id: 'plane', team: 'Custom A', side: 'neutral' as const };
+    const index = new ReplayEventIndex([
+      event({ type: 'team_change', vessel: 'plane', ut: 5, data: { team: 'Custom B', side: 'neutral' } }),
+      event({ type: 'team_change', vessel: 'plane', ut: 10, data: { team: 'Custom C' } }),
+    ]);
+    expect(index.teamAt(vessel, 4)).toBe('Custom A');
+    expect(index.teamAt(vessel, 5)).toBe('Custom B');
+    expect(index.teamAt(vessel, 10)).toBe('Custom C');
+    expect(index.sideAt(vessel, 10)).toBe('neutral');
   });
 });
 

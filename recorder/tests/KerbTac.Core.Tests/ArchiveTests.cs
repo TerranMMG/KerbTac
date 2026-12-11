@@ -238,7 +238,7 @@ namespace KerbTac.Core.Tests
             Assert.NotNull(zip.GetEntry("summary.json"));
 
             using JsonDocument manifest = ReadJson(zip, "manifest.json");
-            Assert.Equal(4, manifest.RootElement.GetProperty("formatRevision").GetInt32());
+            Assert.Equal(KerbTacVersion.FormatRevision, manifest.RootElement.GetProperty("formatRevision").GetInt32());
             Assert.Equal("actors.json", manifest.RootElement.GetProperty("actors").GetString());
             Assert.Equal("effects.json", manifest.RootElement.GetProperty("effects").GetString());
             Assert.Equal("locks.json", manifest.RootElement.GetProperty("locks").GetString());

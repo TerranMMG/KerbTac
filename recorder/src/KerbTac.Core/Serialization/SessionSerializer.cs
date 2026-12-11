@@ -230,6 +230,7 @@ namespace KerbTac.Core
                 if (a.ParentId != null) w.Prop("parent", a.ParentId);
                 if (a.TargetId != null) w.Prop("target", a.TargetId);
                 if (a.Weapon != null) w.Prop("weapon", a.Weapon);
+                if (a.Guidance != null) w.Prop("guidance", a.Guidance);
                 if (a.Body != null) w.Prop("body", a.Body);
                 w.Prop("startUt", a.Samples.Count > 0 ? a.Samples[0].T : a.StartUt)
                     .Prop("endUt", a.Samples.Count > 0 ? a.Samples[a.Samples.Count - 1].T : a.EndUt)

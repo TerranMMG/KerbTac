@@ -26,6 +26,7 @@ export interface DisplaySettings {
   heightMetric: HeightMetric;
   showVectors: boolean;
   showLabels: boolean;
+  labelSelectedOnly: boolean;
   showLockLines: boolean;
   selectedLabel: LabelSettings;
   unselectedLabel: LabelSettings;
@@ -46,6 +47,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   heightMetric: 'agl',
   showVectors: false,
   showLabels: true,
+  labelSelectedOnly: false,
   showLockLines: false,
   selectedLabel: DEFAULT_SELECTED_LABEL,
   unselectedLabel: DEFAULT_UNSELECTED_LABEL,

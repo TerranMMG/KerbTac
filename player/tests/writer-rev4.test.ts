@@ -18,7 +18,7 @@ function rawTrack(input: ArrayBuffer, name: string) {
   return JSON.parse(strFromU8(files[path]))
 }
 
-it('replays sparse rev 4 chunks emitted at test time by the C# archive writer', async () => {
+it('replays sparse chunks emitted at test time by the C# archive writer', async () => {
   const input = (await fetchArchive('writer'))!
   const track = rawTrack(input, 'Falcon 1')
   expect(track.segments.map((s: { chunkIndex: number }) => s.chunkIndex)).toEqual([0, 1, 2, 3])
@@ -29,7 +29,7 @@ it('replays sparse rev 4 chunks emitted at test time by the C# archive writer', 
 
   const replay = await parseArchiveAsync(input, 'writer.kerbtac')
   expect(input.byteLength).toBe(0)
-  expect(replay.manifest.formatRevision).toBe(4)
+  expect(replay.manifest.formatRevision).toBe(5)
   const vessel = replay.vessels.find(v => v.name === 'Falcon 1')!
   const samples = vessel.segments[0].samples!
   expect(samples.length).toBe(601)

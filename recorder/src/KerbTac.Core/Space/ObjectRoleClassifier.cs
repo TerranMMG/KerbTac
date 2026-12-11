@@ -49,7 +49,7 @@ namespace KerbTac.Core
             {
                 return null;
             }
-            if (f.HasRocketEngine && (f.HasDecoupler || (type == "ship" && launchPad)))
+            if (type == "ship" && f.HasRocketEngine && (f.HasDecoupler || launchPad))
             {
                 return "space.rocket";
             }

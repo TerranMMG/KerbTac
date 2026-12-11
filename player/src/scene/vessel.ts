@@ -1,9 +1,17 @@
 import * as THREE from 'three'
 import type { VesselTrack } from '../format/types'
 import { createPresetMarker } from './vesselPresets'
-import { createRoleMarker } from './roleModels'
+import { createRoleMarker, isBuiltInRole } from './roleModels'
 import { modelTransform, type CustomModelEntry } from './customModels'
 import { makeVesselVariant } from './proceduralVessels'
+import { createActorMarker } from './actors'
+import { looksLikeMissile } from './weaponModels'
+
+// Other recorded roles historically defer to the kind/type presets.
+const recordedRoleMarkers = new Set([
+  'ground.radar', 'ground.launcher', 'ground.sam', 'ground.vehicle',
+  'space.rocket', 'space.stage', 'space.fairing',
+])
 
 function createMaterial(color: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
@@ -86,6 +94,8 @@ export function createVesselMarker(
   name?: string | null,
   modelRole?: string | null,
   custom?: CustomModelEntry | null,
+  guidance?: string | null,
+  roleOverride?: string | null,
 ): THREE.Group {
   if (custom) {
     const material = createMaterial(color)
@@ -102,6 +112,11 @@ export function createVesselMarker(
     group.add(mesh)
     return group
   }
+  if (roleOverride && isBuiltInRole(roleOverride)) {
+    const marker = createRoleMarker(roleOverride, createMaterial(color))!
+    marker.name = 'vessel-marker'
+    return marker
+  }
   const lowerType = type.toLowerCase()
   const isDebris =
     lowerType.includes('debris') ||
@@ -111,11 +126,20 @@ export function createVesselMarker(
       kind !== 'sea/ship' &&
       /_\d+$/.test(name ?? ''))
 
+  const canBeWeapon = !isDebris && lowerType !== 'plane'
+  const weaponMarker = () => createActorMarker({
+    id: name ?? '', name: name ?? undefined, side: 'neutral', kind, guidance,
+  }, color)
+  if (canBeWeapon && (/^weapon\//i.test(kind ?? '') || (guidance && guidance !== 'none'))) {
+    return weaponMarker()
+  }
+
   // A recorded space role is stronger evidence than KSP's final name/type:
   // payloads are renamed "... Debris" and flipped to VesselType.Debris when
   // they crash, but the launch replay must still draw the rocket/stage.
   const isFixedBase = modelRole === 'ground.vehicle' && kind === 'ground/structure'
-  if (modelRole && !isFixedBase && (!isDebris || modelRole.startsWith('space.'))) {
+  if (modelRole && recordedRoleMarkers.has(modelRole) && !isFixedBase &&
+      (!isDebris || modelRole.startsWith('space.'))) {
     const roleMarker = createRoleMarker(modelRole, createMaterial(color))
     if (roleMarker) {
       roleMarker.name = 'vessel-marker'
@@ -130,11 +154,16 @@ export function createVesselMarker(
     return createSatelliteMarker(color, type)
   }
 
-  const material = createMaterial(color)
   const fallbackKind =
     lowerType === 'base' ? 'ground/structure' :
     lowerType === 'rover' ? 'ground/vehicle' :
     lowerType === 'lander' ? 'space/vessel' : null
+  // A name alone can only rescue a legacy track with no reliable model classification.
+  const ambiguousKind = !kind || kind === 'unknown' || kind === 'air/fixedwing'
+  if (canBeWeapon && ambiguousKind && !fallbackKind && !isBuiltInRole(modelRole ?? '') && looksLikeMissile(name)) {
+    return weaponMarker()
+  }
+  const material = createMaterial(color)
   const preset = createPresetMarker(isDebris ? 'debris' : kind, material) ??
     createPresetMarker(fallbackKind, material)
   if (preset) {

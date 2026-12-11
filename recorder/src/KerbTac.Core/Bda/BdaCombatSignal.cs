@@ -27,6 +27,34 @@ namespace KerbTac.Core
 
     public static class BdaCombatKinds
     {
+        public static string ResolveGuidance(string targetingMode, string targetingType)
+        {
+            string mode = NormalizeGuidance(targetingMode);
+            if (mode != null && mode != "none")
+                return mode;
+
+            string configuredMode = NormalizeGuidance(targetingType);
+            return configuredMode != null && configuredMode != "none" ? configuredMode : mode;
+        }
+
+        public static string NormalizeGuidance(string targetingMode)
+        {
+            string mode = targetingMode?.Trim().ToLowerInvariant();
+            switch (mode)
+            {
+                case "heat":
+                case "radar":
+                case "antirad":
+                case "laser":
+                case "gps":
+                case "inertial":
+                case "none":
+                    return mode;
+                default:
+                    return null;
+            }
+        }
+
         public static string ActorKind(BdaActorClass actorClass)
         {
             switch (actorClass)
@@ -182,6 +210,7 @@ namespace KerbTac.Core
         public string ParentId;
         public string TargetId;
         public string Weapon;
+        public string Guidance;
         public string Body;
         public double Lat;
         public double Lon;
@@ -203,6 +232,7 @@ namespace KerbTac.Core
         public string ParentId;
         public string TargetId;
         public string Weapon;
+        public string Guidance;
         public double Ut;
         public BdaActorClass ActorClass;
     }

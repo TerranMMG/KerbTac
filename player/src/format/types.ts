@@ -63,6 +63,7 @@ export interface RadarLock {
 }
 
 export interface ActorTrack {
+  guidance?: string | null;
   id: string;
   name: string;
   kind: string;
@@ -193,6 +194,7 @@ export interface TrackSegment {
 }
 
 export interface VesselTrack {
+  guidance?: string | null;
   id: string;
   name: string;
   type: string;
@@ -355,6 +357,7 @@ export interface Replay {
   models: ModelBinding[];
   /** Only model files referenced by accepted bindings. */
   modelFiles: Map<string, Uint8Array>;
+  roleOverrides: Map<string, string>;
   actors: ActorTrack[];
   effects: EffectEvent[];
   locks: RadarLock[];

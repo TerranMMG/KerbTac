@@ -1,14 +1,17 @@
 import type { BufferGeometry } from 'three'
-import { MAX_MODELS_BYTES, type ModelBinding } from '../format/models'
+import { MAX_MODELS_BYTES, type ModelBinding, type RoleBinding } from '../format/models'
 import type { VesselTrack } from '../format/types'
 import { i18n, type MessageKey } from '../i18n'
 import { displayVesselName } from '../playback/roles'
 import { canCustomizeModel, loadCustomGeometry, type CustomModelEntry } from '../scene/customModels'
+import { BUILT_IN_ROLES, isBuiltInRole } from '../scene/roleModels'
 
 interface ModelRegistry {
   getCustomModel(id: string): CustomModelEntry | null
   setCustomModel(id: string, geometry: BufferGeometry, binding: ModelBinding): void
   clearCustomModel(id: string): void
+  setModelRole?(id: string, role: string): void
+  clearModelRole?(id: string): void
 }
 
 type Transform = Pick<ModelBinding, 'scale' | 'rotation' | 'offset'>
@@ -20,14 +23,20 @@ export class ModelMenuState {
   private readonly rows = new Map<string, VesselTrack>()
   private readonly sources = new Map<string, ModelSource>()
   private readonly embedded = new Set<string>()
+  private readonly roles: Map<string, string>
+  private readonly embeddedRoles: boolean
   private readonly pending = new Map<string, symbol>()
   private closed = false
 
   constructor(vessels: readonly VesselTrack[], private readonly registry: ModelRegistry,
-    embeddedFiles: ReadonlyMap<string, Uint8Array> = new Map()) {
-    this.vessels = vessels.filter(canCustomizeModel)
+    embeddedFiles: ReadonlyMap<string, Uint8Array> = new Map(),
+    roleOverrides: ReadonlyMap<string, string> = new Map()) {
+    this.roles = new Map(roleOverrides)
+    this.embeddedRoles = this.roles.size > 0
+    this.vessels = vessels.filter(vessel => canCustomizeModel(vessel) || this.roles.has(vessel.id))
     for (const vessel of this.vessels) {
       this.rows.set(vessel.id, vessel)
+      if (!canCustomizeModel(vessel)) continue
       const binding = this.binding(vessel.id)
       const data = binding && embeddedFiles.get(binding.file)
       if (data) {
@@ -48,7 +57,26 @@ export class ModelMenuState {
   }
 
   get canSave(): boolean {
-    return this.sources.size > 0 || this.embedded.size > 0
+    return this.sources.size > 0 || this.embedded.size > 0 || this.roles.size > 0 || this.embeddedRoles
+  }
+
+  role(id: string): string | null {
+    return this.roles.get(id) ?? null
+  }
+
+  setRole(id: string, role: string | null): void {
+    if (this.closed || !this.rows.has(id) || (role !== null && !isBuiltInRole(role))) return
+    if (role === null) {
+      this.registry.clearModelRole?.(id)
+      this.roles.delete(id)
+    } else {
+      this.registry.setModelRole?.(id, role)
+      this.roles.set(id, role)
+    }
+  }
+
+  roleSnapshot(): RoleBinding[] {
+    return [...this.roles].map(([vesselId, modelRole]) => ({ vesselId, modelRole }))
   }
 
   snapshot(): Array<{ binding: ModelBinding; source: ModelSource }> {
@@ -59,7 +87,8 @@ export class ModelMenuState {
   }
 
   async choose(id: string, file: File): Promise<void> {
-    if (this.closed || !this.rows.has(id)) return
+    const vessel = this.rows.get(id)
+    if (this.closed || !vessel || !canCustomizeModel(vessel)) return
     const token = Symbol()
     this.pending.set(id, token)
     let geometry: BufferGeometry | undefined
@@ -104,6 +133,7 @@ export function mountModelMenu(panel: HTMLElement, opener: HTMLButtonElement,
   onError: (key: MessageKey) => void,
   onDownload: (fileName: string) => void,
   onOpen: () => void,
+  onRoleChange: () => void = () => {},
 ): { setState(state: ModelMenuState | null): void; refresh(): void; close(): void } {
   const list = panel.querySelector<HTMLElement>('#model-list')!
   const size = panel.querySelector<HTMLElement>('#models-size')!
@@ -189,10 +219,30 @@ export function mountModelMenu(panel: HTMLElement, opener: HTMLButtonElement,
     type.className = 'model-type'
     type.textContent = [vessel.type, vessel.modelRole].filter(Boolean).join(' · ')
     type.title = type.textContent
-    const fileName = document.createElement('span')
-    fileName.className = 'model-filename'
     const actions = document.createElement('div')
     actions.className = 'model-actions'
+    const summary = document.createElement('div')
+    summary.className = 'model-summary'
+    summary.append(heading, type)
+    row.append(summary)
+    const role = document.createElement('select')
+    role.setAttribute('aria-label', i18n.t('models.builtIn'))
+    role.add(new Option(i18n.t('models.auto'), ''))
+    for (const value of BUILT_IN_ROLES) role.add(new Option(i18n.t(`kind.${value}`), value))
+    role.value = current.role(vessel.id) ?? ''
+    role.addEventListener('change', () => {
+      current.setRole(vessel.id, role.value || null)
+      updateFooter()
+      onRoleChange()
+    })
+    actions.append(role)
+    const fileName = document.createElement('span')
+    fileName.className = 'model-filename'
+    fileName.textContent = i18n.t('models.builtIn')
+    fileName.title = fileName.textContent
+    summary.append(fileName, actions)
+    if (!canCustomizeModel(vessel)) return row
+
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = '.obj,.stl'
@@ -216,10 +266,7 @@ export function mountModelMenu(panel: HTMLElement, opener: HTMLButtonElement,
     actions.append(choose, reset, input)
     const fields = document.createElement('div')
     fields.className = 'model-transform'
-    const summary = document.createElement('div')
-    summary.className = 'model-summary'
-    summary.append(heading, type, fileName, actions)
-    row.append(summary, fields)
+    row.append(fields)
     renderTransform()
     return row
 

@@ -33,7 +33,9 @@ export function modelRoleAt(
   vessel: VesselTrack,
   ut: number,
   stackEnd: number | null = null,
+  override: string | null = null,
 ): string | null {
+  if (override !== null) return override
   if (
     vessel.separatedUt !== null &&
     vessel.separatedUt !== undefined &&

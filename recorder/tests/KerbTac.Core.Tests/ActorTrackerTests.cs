@@ -38,13 +38,16 @@ namespace KerbTac.Core.Tests
         public void FirstSightingEmitsSpawn()
         {
             var tracker = new ActorTracker();
-            var result = tracker.Poll(new[] { Input("a1", 10) }, 10);
+            var input = Input("a1", 10);
+            input.Guidance = "radar";
+            var result = tracker.Poll(new[] { input }, 10);
 
             Assert.Single(result.Spawns);
             Assert.Empty(result.Ends);
             Assert.Equal("weapon/missile", result.Spawns[0].Kind);
             Assert.Equal("parent-1", result.Spawns[0].ParentId);
             Assert.Equal("target-1", result.Spawns[0].TargetId);
+            Assert.Equal("radar", result.Spawns[0].Guidance);
         }
 
         [Fact]

@@ -16,6 +16,7 @@ import { metricValueAt, type HeightMetric } from '../playback/metrics'
 import { CameraRig, radialCameraUp, type CameraMode } from './camera'
 import { createPlanet, type PlanetView } from './planet'
 import { createEventMarkers, type EventMarkers } from './eventMarkers'
+import { createHitMarkers, updateHitMarkers, type HitMarkers } from './hitMarkers'
 import { applyHeightWallMetric, createHeightWallMaterial, buildHeightWallFromTrail, shouldShowHeightWall, updateHeightWallStyle, type HeightWallSetting } from './heightWall'
 import { createTrailRibbon, createVesselMarker, disposeObject, isDetachedCore, setVesselMarkerColor, updateTrailStyle } from './vessel'
 import { setMarkerOpacity } from './outline'
@@ -30,6 +31,7 @@ import { trailHalfWidth } from './trailWidth'
 import { atmosphereStrengthForAltitude, skyBlendForAltitude } from './sky'
 import { DEFAULT_FRAME_RADIUS_M, frameRadiusForAltitude } from './frame'
 import { createActorMarker } from './actors'
+import { isBuiltInRole } from './roleModels'
 import { createThreatDome, createThreatRing, updateThreatVisual, type ThreatVisual } from './threat'
 import { createEffectBurst, effectPointSize, effectProfile, updateEffectBurst, type EffectProfile } from './effects'
 import { createTracerObject, tracerBursts, updateTracerObject, type TracerBurst } from './tracers'
@@ -43,6 +45,7 @@ import { bfToRenderWorld, toRenderFrame, toRenderQuat } from './renderFrame'
 import {
   labelLines,
   resolveLabelOverlaps,
+  shouldShowLabel,
   type LabelBox,
   type LabelSettings,
 } from './labels'
@@ -102,6 +105,7 @@ export class World {
   private readonly spaceSky = new THREE.Color('#04070c')
   private skyTexture: THREE.Texture | null = null
   private eventMarkers: EventMarkers | null = null
+  private hitMarkers: HitMarkers | null = null
   private lockLines: Array<{ lock: RadarLock; line: THREE.Mesh }> = []
   private effectBursts: Array<{ effect: EffectEvent; points: THREE.Points }> = []
   private tracerLines: Array<{ burst: TracerBurst; line: ReturnType<typeof createTracerObject> }> = []
@@ -319,6 +323,8 @@ export class World {
       this.eventMarkers.group.visible = false
       this.scene.add(this.eventMarkers.group)
     }
+    this.hitMarkers = createHitMarkers(replay)
+    if (this.hitMarkers) this.scene.add(this.hitMarkers.group)
 
     for (const lock of replay.locks) {
       const source = replay.vessels.find((vessel) => vessel.id === lock.source)
@@ -351,7 +357,7 @@ export class World {
       const color = parseInt(displayColorHex(vessel, index).slice(1), 16)
       const detachedCore = !vessel.transient && isDetachedCore(vessel, replay.vessels)
       const stackEnd = vessel.role === 'payload' ? stackEndUt(replay.vessels, vessel) : null
-      const markerRole = detachedCore ? 'debris' : modelRoleAt(vessel, this.currentUt, stackEnd)
+      const markerRole = this.markerRoleAt(vessel, stackEnd, detachedCore)
       const marker = this.builtInMarker(replay, vessel, color, markerRole, detachedCore)
       marker.userData.vesselId = vessel.id
       this.scene.add(marker)
@@ -525,6 +531,37 @@ export class World {
     return this.customModels.getCustomModel(vesselId)
   }
 
+  getModelRole(vesselId: string): string | null {
+    return this.replay?.roleOverrides.get(vesselId) ?? null
+  }
+
+  setModelRole(vesselId: string, role: string): void {
+    if (isBuiltInRole(role)) this.changeModelRole(vesselId, role)
+  }
+
+  clearModelRole(vesselId: string): void {
+    this.changeModelRole(vesselId, null)
+  }
+
+  private changeModelRole(vesselId: string, role: string | null): void {
+    const visual = this.visuals.get(vesselId)
+    const replay = this.replay
+    if (!visual || !replay || this.getModelRole(vesselId) === role) return
+    if (role === null) replay.roleOverrides.delete(vesselId)
+    else replay.roleOverrides.set(vesselId, role)
+    visual.markerRole = this.markerRoleAt(visual.vessel, visual.stackEnd, visual.detachedCore)
+    if (!this.getCustomModel(vesselId)) {
+      this.replaceMarker(visual, this.builtInMarker(
+        replay, visual.vessel, visual.color, visual.markerRole, visual.detachedCore,
+      ))
+    }
+  }
+
+  private markerRoleAt(vessel: VesselTrack, stackEnd: number | null, detached: boolean): string | null {
+    const override = this.getModelRole(vessel.id)
+    return detached ? override ?? 'debris' : modelRoleAt(vessel, this.currentUt, stackEnd, override)
+  }
+
   setCustomModel(vesselId: string, geometry: THREE.BufferGeometry, binding: ModelBinding): void {
     const visual = this.visuals.get(vesselId)
     if (!visual || !canCustomizeModel(visual.vessel) || binding.vesselId !== vesselId) {
@@ -532,7 +569,7 @@ export class World {
     }
     this.customModels.setCustomModel(vesselId, geometry, binding)
     const marker = createVesselMarker(visual.color, visual.vessel.type, visual.vessel.kind,
-      visual.vessel.name, visual.vessel.modelRole, this.customModels.getCustomModel(vesselId))
+      visual.vessel.name, visual.vessel.modelRole, this.customModels.getCustomModel(vesselId), visual.vessel.guidance)
     this.replaceMarker(visual, marker)
   }
 
@@ -540,7 +577,7 @@ export class World {
     const visual = this.visuals.get(vesselId)
     if (!visual || !this.replay || !this.getCustomModel(vesselId)) return
     this.customModels.clearCustomModel(vesselId)
-    visual.markerRole = visual.detachedCore ? 'debris' : modelRoleAt(visual.vessel, this.currentUt, visual.stackEnd)
+    visual.markerRole = this.markerRoleAt(visual.vessel, visual.stackEnd, visual.detachedCore)
     this.replaceMarker(visual, this.builtInMarker(
       this.replay, visual.vessel, visual.color, visual.markerRole, visual.detachedCore,
     ))
@@ -563,11 +600,13 @@ export class World {
   private builtInMarker(
     replay: Replay, vessel: VesselTrack, color: number, role: string | null, detached: boolean,
   ): THREE.Group {
-    if (vessel.transient) {
+    const override = this.getModelRole(vessel.id)
+    if (vessel.transient && !override) {
       const actor = replay.actors.find(item => item.id === vessel.id)
-      return createActorMarker({ ...vessel, weapon: actor?.weapon })
+      return createActorMarker({ ...vessel, weapon: actor?.weapon, guidance: vessel.guidance })
     }
-    return createVesselMarker(color, vessel.type, detached ? 'debris' : vessel.kind, vessel.name, role)
+    return createVesselMarker(color, vessel.type, detached ? 'debris' : vessel.kind, vessel.name, role,
+      null, vessel.guidance, override)
   }
 
   private trailInput(vessel: VesselTrack): TrailSegmentInput[] {
@@ -893,7 +932,7 @@ export class World {
       if (!vessel.transient && !visual.detachedCore &&
           (visual.stackEnd !== null || (vessel.parentId && vessel.separatedUt != null)) &&
           !this.getCustomModel(vessel.id)) {
-        const role = modelRoleAt(vessel, this.currentUt, visual.stackEnd)
+        const role = this.markerRoleAt(vessel, visual.stackEnd, false)
         if (role !== visual.markerRole) {
           visual.markerRole = role
           this.replaceMarker(visual, this.builtInMarker(replay, vessel, visual.color, role, false))
@@ -1085,7 +1124,9 @@ export class World {
       visual.label.classList.toggle(`side-${visual.side}`, true)
       visual.label.style.opacity = String(fade)
       visual.leader.style.opacity = String(fade)
-      if (!this.displaySettings.showLabels || fade <= 0 || labelOccluded) {
+      if (!this.displaySettings.showLabels ||
+          !shouldShowLabel(undefined, [], selected, this.displaySettings.labelSelectedOnly) ||
+          fade <= 0 || labelOccluded) {
         visual.label.classList.add('is-hidden')
         visual.leader.hidden = true
         continue
@@ -1237,6 +1278,15 @@ export class World {
       line.visible = true
     }
 
+    if (this.hitMarkers) {
+      updateHitMarkers(this.hitMarkers, this.currentUt, this.displaySettings.showEffects, position => {
+        const span = this.rig.mode === 'satellite'
+          ? this.rig.zoom
+          : camera.position.distanceTo(position)
+        return Math.max(3, span * 0.008)
+      })
+    }
+
     for (const { effect, points } of this.effectBursts) {
       const age = this.currentUt - effect.ut
       const bodyName = effect.body
@@ -1383,6 +1433,8 @@ export class World {
 
   private clearContent(): void {
     this.cancelTrailDetail()
+    this.hitMarkers?.dispose()
+    this.hitMarkers = null
     for (const visual of this.visuals.values()) {
       this.scene.remove(visual.marker)
       this.scene.remove(visual.trail)

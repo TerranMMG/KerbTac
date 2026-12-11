@@ -65,6 +65,20 @@ namespace KerbTac.Core.Tests
             Assert.Equal("space.rocket", ObjectRoleClassifier.Classify("Ship", features));
         }
 
+        [Theory]
+        [InlineData("Plane", false, "air.support")]
+        [InlineData("Plane", true, "air.fighter")]
+        [InlineData("Rover", false, "ground.vehicle")]
+        public void RocketEngineWithDecouplerDoesNotOverridePlaneOrRover(
+            string vesselType, bool hasWeapon, string expected)
+        {
+            var features = new RoleFeatures
+            {
+                HasRocketEngine = true, HasDecoupler = true, HasWeapon = hasWeapon
+            };
+            Assert.Equal(expected, ObjectRoleClassifier.Classify(vesselType, features));
+        }
+
         [Fact]
         public void SingleStageLaunchpadRocketDoesNotBecomeASurfaceShip()
         {

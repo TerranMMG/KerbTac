@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { CelestialBodyDef, EffectEvent, ReplayEvent } from '../src/format/types'
 import { createActorMarker } from '../src/scene/actors'
+import { createVesselMarker } from '../src/scene/vessel'
 import { createEffectBurst, effectPointSize, effectProfile, updateEffectBurst } from '../src/scene/effects'
 import {
   createTracerObject,
@@ -9,6 +10,68 @@ import {
   updateTracerObject,
 } from '../src/scene/tracers'
 import { weaponModel, weaponModelKey } from '../src/scene/weaponModels'
+import { parseArchive } from '../src/format/validate'
+import { buildArchive, defaultManifest, VESSEL_ID } from './helpers/archive'
+
+it.each([
+  ['AIM-9', 'radar', 'weapon/missile', 'bahaaim9'],
+  ['霹雳-8B', null, 'weapon/missile', 'bahaaim9'],
+  ['R-73', null, 'weapon/missile', 'bahaaim9'],
+  ['R-77', null, 'weapon/missile', 'bahaaim120'],
+  ['Unknown', 'heat', 'weapon/missile', 'bahaaim9'],
+  ['Unknown', 'radar', 'weapon/missile', 'bahaaim120'],
+  ['Unknown', 'antirad', 'weapon/missile', 'bahaharm'],
+  ['Unknown', 'laser', 'weapon/missile', 'bahatowmissile'],
+  ['Unknown', 'gps', 'weapon/bomb', 'bahajdammk83'],
+  ['Unknown', 'none', 'weapon/bomb', 'bahamk82bomb'],
+])('selects a model for %s (%s, %s)', (name, guidance, kind, key) => {
+  expect(weaponModelKey({ name, guidance, kind })).toBe(key)
+})
+
+it('draws an unclassified non-plane missile as an actor', () => {
+  expect(createVesselMarker(0xff5500, 'Ship', null, 'Test Missile').name).toBe('actor-marker')
+  expect(createVesselMarker(0xff5500, 'Plane', null, 'Test Missile').name).toBe('vessel-marker')
+})
+
+it.each([
+  ['Missile Cruiser', 'Ship', 'sea/ship', 'sea.ship', null],
+  ['Torpedo Boat', 'Ship', 'sea/ship', null, null],
+  ['PAC-3 Battery', 'Rover', 'ground/vehicle', 'ground.sam', 'ground.sam'],
+  ['防空导弹车', 'Rover', 'ground/vehicle', 'ground.sam', 'ground.sam'],
+  ['Missile Truck', 'Rover', 'air/fixedwing', null, null],
+] as const)('keeps the vessel preset for %s', (name, type, kind, role, markerRole) => {
+  const marker = createVesselMarker(0xff5500, type, kind, name, role)
+  expect(marker.name).toBe('vessel-marker')
+  if (markerRole) expect(marker.userData.role).toBe(markerRole)
+})
+
+it('keeps the satellite preset for a relay named Missile Relay', () => {
+  expect(createVesselMarker(0xff5500, 'Relay', null, 'Missile Relay').name).toBe('satellite-marker')
+})
+
+it('can recover a legacy weapon track with an explicit weapon kind or guidance', () => {
+  expect(createVesselMarker(0xff5500, 'Ship', 'weapon/rocket', 'Legacy Object').name).toBe('actor-marker')
+  expect(createVesselMarker(0xff5500, 'Ship', 'sea/ship', 'Legacy Object', 'sea.ship',
+    null, 'heat').name).toBe('actor-marker')
+})
+
+it.each([
+  ['Test Missile', 'Ship', null, 'actor-marker'],
+  ['Test Missile', 'Plane', null, 'vessel-marker'],
+  ['Test Missile', 'Ship', 'sea.ship', 'vessel-marker'],
+  ['Tower Service', 'Ship', null, 'vessel-marker'],
+] as const)('renders legacy fixed-wing track %s (%s, %s) as %s', (name, type, override, expected) => {
+  const manifest = defaultManifest()
+  const [summary] = manifest.vessels as Array<Record<string, unknown>>
+  const replay = parseArchive(buildArchive({
+    manifest: { ...manifest, formatRevision: 4, vessels: [{ ...summary, name, type, kind: 'air/fixedwing' }] },
+    track: { name, type },
+  }))
+  const vessel = replay.vessels[0]!
+  expect(vessel.kind).toBe('air/fixedwing')
+  expect(createVesselMarker(0xff5500, vessel.type, vessel.kind, vessel.name, vessel.modelRole,
+    null, vessel.guidance, override).name).toBe(expected)
+})
 
 function effect(overrides: Partial<EffectEvent> = {}): EffectEvent {
   return {
@@ -66,6 +129,16 @@ function gunfire(overrides: Partial<ReplayEvent> = {}): ReplayEvent {
 }
 
 describe('M4A combat visuals', () => {
+  it('retains millimetre shot offsets at planetary scale', () => {
+    const replay = parseArchive(buildArchive({ track: { segments: [{
+      index: 0, kind: 'flight', body: 'Kerbin', startUt: 100, endUt: 100.1, source: 'active',
+      samples: { t: [100, 100.1], lat: [0, 0], lon: [0, 0], alt: [70, 70.005], q: [0, 0, 0, 1, 0, 0, 0, 1], situation: ['FLYING', 'FLYING'] },
+    }] } }))
+    const [burst] = tracerBursts([gunfire({ vessel: VESSEL_ID })], replay.bodies, replay.vessels)
+    const line = createTracerObject(burst)
+    updateTracerObject(burst, line, 100.1)
+    expect(line.geometry.getAttribute('instanceStart').getX(2)).toBeCloseTo(0.005, 6)
+  })
   it('profiles distinguish chaff, flares, smoke and explosions', () => {
     expect(effectProfile('chaff').additive).toBe(false)
     expect(effectProfile('flare').additive).toBe(true)
@@ -118,6 +191,19 @@ describe('M4A combat visuals', () => {
     expect(updateTracerObject(burst, line, 100.1)).toBe(true)
     expect(updateTracerObject(burst, line, 102)).toBe(true)
     expect(updateTracerObject(burst, line, 103)).toBe(false)
+  })
+
+  it('anchors the last shot at its launch position with mirrored Z', () => {
+    const replay = parseArchive(buildArchive())
+    const event = gunfire({ vessel: VESSEL_ID })
+    const [burst] = tracerBursts([event], replay.bodies, replay.vessels)
+    const line = createTracerObject(burst)
+    updateTracerObject(burst, line, 100.1)
+    const starts = line.geometry.getAttribute('instanceStart')
+    const expectedZ = -(600000 + 70) * Math.sin(0.001 * Math.PI / 180)
+    expect(starts.getZ(2)).toBeCloseTo(expectedZ, 4)
+    updateTracerObject(burst, line, 100.2)
+    expect(starts.getZ(2)).toBeCloseTo(expectedZ, 4)
   })
 
   it('turns rocket release events into tracers', () => {

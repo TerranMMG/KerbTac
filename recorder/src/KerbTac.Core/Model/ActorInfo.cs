@@ -12,6 +12,7 @@ namespace KerbTac.Core
         public string ParentId;
         public string TargetId;
         public string Weapon;
+        public string Guidance;
         public string Body;
         public List<VesselSample> Samples = new List<VesselSample>();
         public double StartUt;

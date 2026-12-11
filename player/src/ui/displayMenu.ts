@@ -187,13 +187,14 @@ export function createDisplayMenu(
 
   const vectors = checkbox('Vectors', settings.showVectors, 'display.vectors')
   const labels = checkbox('Labels', settings.showLabels, 'display.labels')
+  const selectedOnly = checkbox('Only selected labels', settings.labelSelectedOnly, 'display.labelSelectedOnly')
   const lockLines = checkbox('Radar lock lines', settings.showLockLines, 'display.lockLines')
   const effects = checkbox('Combat effects', settings.showEffects, 'display.effects')
   const countermeasures = checkbox('Countermeasures', settings.showCountermeasures, 'display.countermeasures')
   const tracers = checkbox('Tracers', settings.showTracers, 'display.tracers')
   const healthBars = checkbox('Health bars', settings.showHealthBars, 'display.healthBars')
   const threat = checkbox('Threat circles', settings.showThreatCircles, 'display.threat')
-  element.append(vectors, labels, lockLines, effects, countermeasures, tracers, healthBars, threat)
+  element.append(vectors, labels, selectedOnly, lockLines, effects, countermeasures, tracers, healthBars, threat)
 
   const altitudeRow = document.createElement('label')
   altitudeRow.className = 'display-row'
@@ -289,6 +290,8 @@ export function createDisplayMenu(
     if (vectorInput) vectorInput.checked = settings.showVectors;
     const labelInput = labels.querySelector('input');
     if (labelInput) labelInput.checked = settings.showLabels;
+    const selectedOnlyInput = selectedOnly.querySelector('input');
+    if (selectedOnlyInput) selectedOnlyInput.checked = settings.labelSelectedOnly;
     const lockInput = lockLines.querySelector('input')
     if (lockInput) lockInput.checked = settings.showLockLines
     const effectInput = effects.querySelector('input')
@@ -338,6 +341,10 @@ export function createDisplayMenu(
   });
   labels.querySelector('input')?.addEventListener('change', (event) => {
     settings = setLabelsVisible(settings, (event.target as HTMLInputElement).checked);
+    emit();
+  });
+  selectedOnly.querySelector('input')?.addEventListener('change', (event) => {
+    settings = { ...settings, labelSelectedOnly: (event.target as HTMLInputElement).checked };
     emit();
   });
   lockLines.querySelector('input')?.addEventListener('change', (event) => {

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { parseModelsFile, serializeModelsFile } from '../src/format/models';
 import { processParseRequest } from '../src/format/parseWorkerProtocol';
 import { parseArchive } from '../src/format/validate';
+import { readArchive } from '../src/format/parse';
+import { writeReplayWithModels } from '../src/format/writeModels';
 import { buildArchive, defaultManifest, VESSEL_ID } from './helpers/archive';
 
 const file = `models/${'a'.repeat(64)}.obj`;
@@ -18,6 +20,28 @@ function replay(metadata: unknown, entries: Record<string, Uint8Array> = { [file
 }
 
 describe('models.json', () => {
+  const roles = [{ vesselId: VESSEL_ID, modelRole: 'sea.ship' }];
+
+  it('round-trips a roles-only override through the archive writer and reader', async () => {
+    const metadata = { version: 1 as const, models: [], roles };
+    expect(parseModelsFile(serializeModelsFile(metadata))).toEqual(metadata);
+    const bytes = await writeReplayWithModels(readArchive(buildArchive()), metadata, new Map());
+    const result = parseArchive(bytes);
+    expect([...result.roleOverrides]).toEqual([[VESSEL_ID, 'sea.ship']]);
+    expect(result.modelFiles.size).toBe(0);
+  });
+
+  it('warns about invalid roles while keeping valid overrides and meshes', () => {
+    const result = replay({ version: 1, models: [binding], roles: [
+      { vesselId: VESSEL_ID, modelRole: 'invalid' }, ...roles,
+    ] });
+    expect([...result.roleOverrides]).toEqual([[VESSEL_ID, 'sea.ship']]);
+    expect(result.models).toEqual([binding]);
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: 'optionalSection', params: expect.objectContaining({ path: 'models.json#roles[0]' }),
+    }));
+  });
+
   it('round-trips a version 1 model binding', () => {
     expect(parseModelsFile(json({ version: 1, models: [binding] }))).toEqual({ version: 1, models: [binding] });
     expect(JSON.parse(new TextDecoder().decode(serializeModelsFile({ version: 1, models: [binding] }))))
@@ -35,6 +59,7 @@ describe('models.json', () => {
   it('does not require models.json in older recordings', () => {
     const result = parseArchive(buildArchive());
     expect(result.models).toEqual([]);
+    expect(result.roleOverrides.size).toBe(0);
     expect(result.warnings.filter(w => w.code === 'optionalSection')).toEqual([]);
   });
 
@@ -97,7 +122,7 @@ describe('models.json', () => {
 
   it('transfers the accepted model bytes along with the replay from the parse worker', () => {
     const archive = buildArchive({ extraEntries: {
-      'models.json': json({ version: 1, models: [binding] }),
+      'models.json': json({ version: 1, models: [binding], roles }),
       [file]: modelBytes,
       [otherFile]: modelBytes,
     } });
@@ -105,5 +130,6 @@ describe('models.json', () => {
     if (!('replay' in response)) throw new Error('Expected a playable recording');
     expect([...response.replay.modelFiles.keys()]).toEqual([file]);
     expect(transfer).toContain(response.replay.modelFiles.get(file)?.buffer);
+    expect(structuredClone(response.replay.roleOverrides).get(VESSEL_ID)).toBe('sea.ship');
   });
 });

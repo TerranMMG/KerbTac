@@ -82,9 +82,7 @@ namespace KerbTac.Recorder.Bda
 
                 snapshot.Health = ReadHealth(vessel);
 
-                object weapon = BdaReflectionCache.Get(
-                    fire, "CurrentMissile", "currentWeapon", "selectedWeapon", "weaponName");
-                snapshot.PrimaryWeapon = NameOf(weapon);
+                snapshot.PrimaryWeapon = ReadPrimaryWeapon(fire);
                 snapshot.FiredMissiles = (int)ToDouble(
                     BdaReflectionCache.Get(fire, "firedMissiles", "FiredMissiles"), -1.0);
 
@@ -400,6 +398,30 @@ namespace KerbTac.Recorder.Bda
 
             bool parsed;
             return bool.TryParse(value.ToString(), out parsed) ? parsed : fallback;
+        }
+
+        private static string ReadPrimaryWeapon(object fire)
+        {
+            string text = AsString(BdaReflectionCache.Get(fire, "selectedWeaponString"));
+            if (text != null)
+            {
+                text = text.Trim();
+                return text.Length == 0 || string.Equals(text, "None", StringComparison.OrdinalIgnoreCase)
+                    ? null : text;
+            }
+
+            object selected = BdaReflectionCache.Get(fire, "selectedWeapon");
+            string name = AsString(BdaReflectionCache.Invoke(selected, "GetShortName"));
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                name = NameOf(selected);
+            }
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                return name.Trim();
+            }
+
+            return NameOf(BdaReflectionCache.Get(fire, "CurrentMissile", "currentWeapon", "weaponName"));
         }
 
         private static string NameOf(object value)
